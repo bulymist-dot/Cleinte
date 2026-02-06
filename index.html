@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISTEMA DE BUSCA PRIVADO</title>
+    <style>
+        body { background-color: #000; color: #00ff00; font-family: 'Courier New', monospace; margin: 0; display: flex; align-items: center; justify-content: center; height: 100vh; }
+        .box { border: 2px solid #00ff00; padding: 25px; background: #050505; box-shadow: 0 0 20px #00ff0055; width: 90%; max-width: 480px; text-align: center; }
+        h2 { text-transform: uppercase; letter-spacing: 2px; border-bottom: 1px solid #00ff00; padding-bottom: 10px; margin-bottom: 20px; }
+        
+        /* ÁREA DE PAGAMENTO */
+        .pix-container { background: #111; border: 1px dashed #00ff00; padding: 15px; margin: 15px 0; }
+        .pix-code { font-size: 10px; word-break: break-all; color: #fff; background: #000; padding: 10px; border: 1px solid #333; margin: 10px 0; text-align: left; }
+        
+        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #00ff00; background: #000; color: #00ff00; box-sizing: border-box; outline: none; }
+        .btn-pay { background: #00ff00; color: #000; border: none; padding: 10px; width: 100%; font-weight: bold; cursor: pointer; text-transform: uppercase; margin-bottom: 10px; }
+        .btn-main { width: 100%; padding: 15px; background: #00ff00; color: #000; border: none; font-weight: bold; cursor: pointer; text-transform: uppercase; }
+        button:hover { background: #00cc00; }
+
+        #painelBusca { display: none; }
+        .result-item { border-left: 3px solid #00ff00; background: #111; padding: 10px; margin-top: 10px; text-align: left; font-size: 13px; color: #fff; }
+        .instrucoes { font-size: 12px; color: #00ff00; margin-bottom: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="telaLogin" class="box">
+    <h2>SISTEMA BLOQUEADO</h2>
+    
+    <div class="instrucoes">1º PASSO: PAGUE O ACESSO VIA PIX</div>
+    
+    <div class="pix-container">
+        <div class="pix-code" id="pixCode">00020101021126360014BR.GOV.BCB.PIX0114+55219863726775204000053039865802BR5925JOSE HENRIQUE FANHA DE SO6008SAOPAULO61080132305062070503***6304D5D6</div>
+        <button class="btn-pay" onclick="copiarPix()">COPIAR PIX COPIA E COLA</button>
+    </div>
+
+    <div class="instrucoes">2º PASSO: ENVIE O COMPROVANTE</div>
+    <p style="font-size: 11px; color: #888;">Envie no WhatsApp para receber sua SENHA de acesso.</p>
+
+    <hr style="border:0; border-top:1px solid #333; margin: 20px 0;">
+
+    <input type="password" id="senhaEntrada" placeholder="DIGITE A SENHA AQUI">
+    <button class="btn-main" onclick="verificarSenha()">LIBERAR PAINEL</button>
+</div>
+
+<div id="painelBusca" class="box">
+    <h2>PAINEL DE CONSULTA</h2>
+    <p style="font-size: 11px;">BUSCAR POR GMAIL OU TELEFONE (EX: 5521...)</p>
+    
+    <input type="text" id="campoBusca" placeholder="DIGITE O ALVO">
+    <button class="btn-main" onclick="puxarDados()">INICIAR PUXADA</button>
+    
+    <div id="status" style="font-size: 11px; margin-top: 10px;"></div>
+    <div id="resultados" style="max-height: 250px; overflow-y: auto; margin-top: 15px;"></div>
+    
+    <button onclick="location.reload()" style="margin-top:10px; background:none; color:#ff0000; border:none; cursor:pointer; font-size:10px;">[SAIR DO SISTEMA]</button>
+</div>
+
+<script>
+    // Função para copiar o código PIX para o teclado do cliente
+    function copiarPix() {
+        const text = document.getElementById('pixCode').innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            alert("Código PIX copiado com sucesso! Vá ao seu banco e use a opção 'PIX Copia e Cola'.");
+        });
+    }
+
+    // Lógica para liberar com a senha "kayzen"
+    function verificarSenha() {
+        const senha = document.getElementById('senhaEntrada').value;
+        if (senha === "kayzen") {
+            document.getElementById('telaLogin').style.display = 'none';
+            document.getElementById('painelBusca').style.display = 'block';
+        } else {
+            alert("Senha incorreta! Chame no WhatsApp para liberar.");
+        }
+    }
+
+    // Conexão com a sua API do Snusbase
+    async function puxarDados() {
+        const alvo = document.getElementById('campoBusca').value;
+        const resDiv = document.getElementById('resultados');
+        const status = document.getElementById('status');
+        
+        // --- COLE SUA CHAVE DO SNUSBASE ABAIXO ---
+        const MINHA_KEY = "SUA_API_KEY_AQUI"; 
+
+        if(!alvo) return alert("Digite algo para buscar!");
+
+        status.innerText = "BUSCANDO NA BASE DE DADOS...";
+        resDiv.innerHTML = "";
+
+        try {
+            const response = await fetch("https://api.snusbase.com/data/search", {
+                method: 'POST',
+                headers: { 'Auth': MINHA_KEY, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    "terms": [alvo],
+                    "types": ["email", "username", "lastip", "phone"]
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.results && Object.keys(data.results).length > 0) {
+                status.innerText = "REGISTROS ENCONTRADOS:";
+                for (const db in data.results) {
+                    data.results[db].forEach(item => {
+                        resDiv.innerHTML += `
+                            <div class="result-item">
+                                <strong>FONTE:</strong> ${db}<br>
+                                <strong>LOGIN:</strong> ${item.username || item.email || '---'}<br>
+                                <strong>SENHA:</strong> ${item.password || item.hash || '---'}
+                            </div>`;
+                    });
+                }
+            } else {
+                status.innerText = "NADA ENCONTRADO PARA ESTE ALVO.";
+            }
+        } catch (e) {
+            status.innerText = "ERRO NA API. VERIFIQUE SEU SALDO NO SNUSBASE.";
+        }
+    }
+</script>
+
+</body>
+</html>
